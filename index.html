@@ -1,0 +1,429 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ADITYA RACING X</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+ background:#050914;color:white;
+ font-family:Arial,sans-serif;
+ overflow:hidden;
+}
+#game{width:100vw;height:100vh;display:block}
+.panel{
+ position:absolute;top:15px;left:15px;right:15px;
+ display:flex;justify-content:space-between;
+ pointer-events:none;
+}
+.box{
+ background:#071426dd;padding:12px 17px;
+ border:1px solid #00eaff;border-radius:12px;
+}
+.box h2{font-size:17px;color:#00eaff}
+.box p{margin-top:5px;font-size:13px}
+#garage{
+ position:absolute;inset:0;background:#050914ee;
+ display:flex;justify-content:center;align-items:center;
+ text-align:center;z-index:5;
+}
+.menu{
+ width:90%;max-width:420px;padding:25px;
+ background:#101d31;border:1px solid #00eaff;
+ border-radius:20px;box-shadow:0 0 35px #00cfff44;
+}
+.menu h1{color:#00eaff;font-size:30px}
+.menu h3{margin:20px 0 12px}
+button{
+ background:#00cfff;color:#00121c;border:0;
+ padding:12px 18px;border-radius:9px;
+ font-weight:bold;font-size:15px;margin:5px;
+ cursor:pointer;
+}
+button:active{transform:scale(.95)}
+#carName{color:#ffe45c;font-size:22px;margin:15px}
+#controls{
+ position:absolute;bottom:25px;left:0;right:0;
+ display:flex;justify-content:space-between;
+ padding:0 25px;pointer-events:none;
+}
+#controls button{
+ pointer-events:auto;width:75px;height:65px;
+ font-size:25px;background:#00d9ffbb;
+}
+#nitro{background:#ffb300!important}
+#gameover{
+ display:none;position:absolute;inset:0;
+ background:#020712dd;z-index:4;
+ align-items:center;justify-content:center;text-align:center;
+}
+#gameover h1{color:#ff4646;font-size:40px}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div class="panel">
+ <div class="box">
+  <h2>ADITYA RACING X</h2>
+  <p>Speed: <span id="speed">0</span> KM/H</p>
+ </div>
+ <div class="box">
+  <h2>SCORE</h2>
+  <p id="score">0</p>
+ </div>
+</div>
+
+<div id="garage">
+ <div class="menu">
+  <h1>ADITYA RACING X</h1>
+  <p style="color:#9db5d0;margin-top:10px">
+   Ultimate 3D Highway Racing
+  </p>
+  <h3>SELECT YOUR CAR</h3>
+  <div id="carName">RED SUPERCAR</div>
+  <button onclick="changeCar(-1)">❮</button>
+  <button onclick="changeCar(1)">❯</button>
+  <br>
+  <button onclick="startGame()" style="width:80%;margin-top:20px">
+   START RACE 🚀
+  </button>
+  <p style="font-size:12px;color:#9db5d0;margin-top:15px">
+   Use arrow keys or mobile controls
+  </p>
+ </div>
+</div>
+
+<div id="gameover">
+ <div>
+  <h1>GAME OVER</h1>
+  <p style="margin:20px">Your Score: <span id="finalScore">0</span></p>
+  <button onclick="restartGame()">PLAY AGAIN</button>
+  <button onclick="backGarage()">GARAGE</button>
+ </div>
+</div>
+
+<div id="controls">
+ <div>
+  <button id="left">◀</button>
+  <button id="right">▶</button>
+ </div>
+ <div>
+  <button id="nitro">⚡</button>
+ </div>
+</div>
+
+<script type="importmap">
+{
+ "imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+ }
+}
+</script>
+
+<script type="module">
+import * as THREE from "three";
+
+const canvas=document.getElementById("game");
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87bde0);
+scene.fog=new THREE.Fog(0x87bde0,40,180);
+
+const camera=new THREE.PerspectiveCamera(
+ 65,innerWidth/innerHeight,0.1,300
+);
+camera.position.set(0,6,12);
+camera.lookAt(0,0,0);
+
+const renderer=new THREE.WebGLRenderer({
+ canvas,antialias:true
+});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x34445c,2));
+
+const light=new THREE.DirectionalLight(0xffffff,2);
+light.position.set(-5,12,8);
+light.castShadow=true;
+scene.add(light);
+
+// ROAD
+const road=new THREE.Mesh(
+ new THREE.PlaneGeometry(12,250),
+ new THREE.MeshStandardMaterial({color:0x252a32,roughness:0.9})
+);
+road.rotation.x=-Math.PI/2;
+road.position.z=-80;
+road.receiveShadow=true;
+scene.add(road);
+
+// ROAD LINES
+const lines=[];
+for(let i=0;i<35;i++){
+ const line=new THREE.Mesh(
+  new THREE.BoxGeometry(.12,.025,2.5),
+  new THREE.MeshBasicMaterial({color:0xffffff})
+ );
+ line.position.set(0,.03,10-i*7);
+ scene.add(line);
+ lines.push(line);
+}
+
+// ROAD SIDES
+for(let x of [-7,7]){
+ const side=new THREE.Mesh(
+  new THREE.BoxGeometry(1,.4,250),
+  new THREE.MeshStandardMaterial({color:0x26834a})
+ );
+ side.position.set(x,-.2,-80);
+ scene.add(side);
+}
+
+// TREES
+for(let i=0;i<55;i++){
+ for(let side of [-1,1]){
+  const tree=new THREE.Group();
+  const trunk=new THREE.Mesh(
+   new THREE.CylinderGeometry(.12,.18,1.6,7),
+   new THREE.MeshStandardMaterial({color:0x75452a})
+  );
+  trunk.position.y=.8;
+  tree.add(trunk);
+  const leaves=new THREE.Mesh(
+   new THREE.ConeGeometry(.9,2.5,7),
+   new THREE.MeshStandardMaterial({color:0x126b37})
+  );
+  leaves.position.y=2.5;
+  tree.add(leaves);
+  tree.position.set(side*(9+Math.random()*5),0,10-i*6);
+  scene.add(tree);
+ }
+}
+
+// CAR COLORS
+const cars=[
+ {name:"RED SUPERCAR",color:0xff2020},
+ {name:"BLUE HYPERCAR",color:0x087bff},
+ {name:"GREEN RACER",color:0x00dc83},
+ {name:"YELLOW GT",color:0xffc400},
+ {name:"PURPLE BEAST",color:0x9b42ff}
+];
+
+let selected=0;
+let player;
+let obstacles=[];
+let playing=false;
+let gameSpeed=35;
+let score=0;
+let distance=0;
+let nitro=false;
+let steer=0;
+
+function makeCar(color){
+ const group=new THREE.Group();
+
+ const body=new THREE.Mesh(
+  new THREE.BoxGeometry(1.8,.55,3.5),
+  new THREE.MeshStandardMaterial({
+   color,metalness:.65,roughness:.25
+  })
+ );
+ body.position.y=.65;
+ body.castShadow=true;
+ group.add(body);
+
+ const cabin=new THREE.Mesh(
+  new THREE.BoxGeometry(1.35,.65,1.5),
+  new THREE.MeshStandardMaterial({
+   color:0x101e32,metalness:.5,roughness:.15
+  })
+ );
+ cabin.position.set(0,1.18,-.25);
+ group.add(cabin);
+
+ // SPOILER
+ const spoiler=new THREE.Mesh(
+  new THREE.BoxGeometry(1.9,.12,.3),
+  new THREE.MeshStandardMaterial({color:0x151515})
+ );
+ spoiler.position.set(0,1.12,1.5);
+ group.add(spoiler);
+
+ // WHEELS
+ for(let x of [-.95,.95]){
+  for(let z of [-1.1,1.1]){
+   const wheel=new THREE.Mesh(
+    new THREE.CylinderGeometry(.4,.4,.25,16),
+    new THREE.MeshStandardMaterial({color:0x111111})
+   );
+   wheel.rotation.z=Math.PI/2;
+   wheel.position.set(x,.4,z);
+   group.add(wheel);
+  }
+ }
+
+ // HEADLIGHTS
+ for(let x of [-.6,.6]){
+  const lamp=new THREE.Mesh(
+   new THREE.BoxGeometry(.35,.13,.08),
+   new THREE.MeshBasicMaterial({color:0x9ffcff})
+  );
+  lamp.position.set(x,.72,-1.77);
+  group.add(lamp);
+ }
+
+ return group;
+}
+
+function createPlayer(){
+ if(player)scene.remove(player);
+ player=makeCar(cars[selected].color);
+ player.position.set(0,0,5);
+ scene.add(player);
+}
+
+function changeCar(n){
+ if(playing)return;
+ selected=(selected+n+cars.length)%cars.length;
+ document.getElementById("carName").textContent=cars[selected].name;
+ createPlayer();
+}
+
+// ENEMY CARS
+function createEnemy(){
+ const enemy=makeCar(
+  [0xffffff,0x222222,0xff8800,0x0099aa][
+   Math.floor(Math.random()*4)
+  ]
+ );
+ enemy.scale.set(.9,.9,.9);
+ enemy.position.set([-3.5,0,3.5][Math.floor(Math.random()*3)],0,-100);
+ scene.add(enemy);
+ obstacles.push(enemy);
+}
+
+function reset(){
+ obstacles.forEach(o=>scene.remove(o));
+ obstacles=[];
+ score=0;
+ distance=0;
+ gameSpeed=35;
+ steer=0;
+ player.position.set(0,0,5);
+}
+
+function startGame(){
+ document.getElementById("garage").style.display="none";
+ document.getElementById("gameover").style.display="none";
+ reset();
+ playing=true;
+}
+
+function restartGame(){startGame()}
+
+function backGarage(){
+ playing=false;
+ document.getElementById("gameover").style.display="none";
+ document.getElementById("garage").style.display="flex";
+}
+
+function endGame(){
+ playing=false;
+ document.getElementById("finalScore").textContent=Math.floor(score);
+ document.getElementById("gameover").style.display="flex";
+}
+
+// KEYBOARD
+const keys={};
+addEventListener("keydown",e=>keys[e.key.toLowerCase()]=true);
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+
+function hold(id,key){
+ const b=document.getElementById(id);
+ b.addEventListener("pointerdown",e=>{
+  e.preventDefault();keys[key]=true;
+ });
+ b.addEventListener("pointerup",()=>keys[key]=false);
+ b.addEventListener("pointerleave",()=>keys[key]=false);
+ b.addEventListener("pointercancel",()=>keys[key]=false);
+}
+hold("left","arrowleft");
+hold("right","arrowright");
+hold("nitro"," ");
+
+function animate(){
+ requestAnimationFrame(animate);
+
+ const dt=Math.min(clock.getDelta(),.05);
+
+ if(playing){
+  const boost=keys[" "]?1.7:1;
+  gameSpeed=Math.min(150,gameSpeed+dt*2);
+  const speed=gameSpeed*boost;
+
+  if(keys["arrowleft"]||keys["a"])steer-=dt*5;
+  if(keys["arrowright"]||keys["d"])steer+=dt*5;
+  if(!keys["arrowleft"]&&!keys["a"]&&
+     !keys["arrowright"]&&!keys["d"])steer*=.9;
+
+  steer=THREE.MathUtils.clamp(steer,-1,1);
+
+  player.position.x=THREE.MathUtils.clamp(
+   player.position.x+steer*dt*7,-4.5,4.5
+  );
+  player.rotation.z=-steer*.12;
+
+  lines.forEach(line=>{
+   line.position.z+=dt*speed*.65;
+   if(line.position.z>12)line.position.z-=245;
+  });
+
+  distance+=dt*speed;
+  score+=dt*speed;
+  document.getElementById("score").textContent=Math.floor(score);
+  document.getElementById("speed").textContent=Math.floor(speed*3.6);
+
+  if(Math.random()<dt*(.65+speed/100))createEnemy();
+
+  obstacles.forEach((o,i)=>{
+   o.position.z+=dt*speed*.65;
+
+   const hit=
+    Math.abs(o.position.x-player.position.x)<1.5 &&
+    Math.abs(o.position.z-player.position.z)<2.4;
+
+   if(hit)endGame();
+
+   if(o.position.z>15){
+    scene.remove(o);
+    obstacles.splice(i,1);
+    score+=100;
+   }
+  });
+
+  camera.position.x+=(player.position.x*.18-camera.position.x)*dt*3;
+  camera.lookAt(player.position.x*.12,0,0);
+ }
+
+ renderer.render(scene,camera);
+}
+
+const clock=new THREE.Clock();
+createPlayer();
+animate();
+
+addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
